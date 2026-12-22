@@ -231,7 +231,8 @@ function check(w, t, x) {
   const adv = advise(m, x, w.margin, w.ranges[t]); if (!adv) return { status: 'stuck', score: s };
   const st = w.states[t]; if (!st) return { status: 'early', score: s, x: adv.x, after: score(m, adv.x) };
   const S = survival(st.model, describe(w, t, x, adv)), future = follow(w, t, adv.x), br = future.indexOf(false);
-  return { status: 'advice', score: s, after: score(m, adv.x), x: adv.x, cost: adv.cost, S, dates: { issued: promise(S, st.issued), usual: promise(S, st.usual), shared: st.shared }, future, lasted: br < 0 ? future.length : br, broke: br >= 0 };
+  const past = []; for (let k = t - PAST; k < t; k++) past.push(score(w.models[k], adv.x) >= CUT);
+  return { status: 'advice', past, score: s, after: score(m, adv.x), x: adv.x, cost: adv.cost, S, dates: { issued: promise(S, st.issued), usual: promise(S, st.usual), shared: st.shared }, future, lasted: br < 0 ? future.length : br, broke: br >= 0 };
 }
 const api = { H, PAST, WIN, READY, FIRST, CUT, rng, parseCSV, num, numericColumns, buildDataset, fitLogistic, score, toZ, advise, fitTrees, predictTrees, survival, promise, issuedCut, usualCut, sharedDate, replay, summary, check, pack, unpack };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.BB = api;

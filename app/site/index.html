@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Best Before</title>
+<meta name="claude:search" content="A tool that puts an expiry date on AI advice. Enter a loan applicant, see what would get them accepted, how many model updates that advice should last, and what actually happened. Includes a track record on 38,527 real loans and a way to test your own CSV. White page with a yellow date label. Also: algorithmic recourse checker, counterfactual explanation expiry.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f1f3f5);--soft:light-dark(#56616d,#a5b0bb);--line:light-dark(#d5dadf,#343c45);--field:light-dark(#f3f5f6,#1b2128);--slate:light-dark(#5b6b7b,#8b9bab);--bad:light-dark(#b3261e,#ff8a7d);--y:#ffd84a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+main,header>div,footer{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:700;text-wrap:balance}h1{font-size:clamp(30px,4vw,44px)}h2{font-size:26px}h3{font-size:18px;line-height:1.3}p{margin:0;max-width:68ch}.soft{color:var(--soft)}small,.small{font-size:14px}
+button,select,input{font:inherit;color:inherit}button{min-height:44px;padding:0 16px;border:1px solid var(--ink);background:none;border-radius:6px;font-weight:600;cursor:pointer}button.main{background:var(--ink);color:var(--bg)}button:disabled{opacity:.45;cursor:default}
+input[type=number],select{width:100%;height:44px;border:1px solid var(--line);background:var(--field);border-radius:6px;padding:0 10px}input:invalid,input[aria-invalid=true]{border-color:var(--bad)}
+:focus-visible{outline:3px solid var(--slate);outline-offset:2px}[hidden]{display:none!important}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:9px 10px 9px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}th{font-weight:600;color:var(--soft);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{border-bottom:1px solid var(--line)}header>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding-block:8px}header b{font-size:20px;font-weight:800;background:var(--y);color:#101418;padding:2px 10px;border-radius:4px}nav{display:flex;flex-wrap:wrap}nav a{color:var(--soft);text-decoration:none;font-weight:600;padding:10px 12px;border-bottom:3px solid transparent}nav a[aria-current]{color:var(--ink);border-color:var(--ink)}
+#bar{height:4px;background:var(--line)}#bar i{display:block;height:100%;width:0;background:var(--ink)}#msg{padding-block:10px}#err{border:2px solid var(--bad);border-radius:6px;padding:12px 16px;margin-top:16px}
+section{padding-block:28px 48px}
+</style>
+<header><div><b>Best before</b><nav aria-label="Views"><a href="#check">Check a person</a><a href="#record">Track record</a><a href="#data">Your data</a><a href="#about">How it works</a></nav></div></header>
+<main>
+<div id="busy" role="status"><p id="msg">Loading 38,527 real loans…</p><div id="bar"><i></i></div></div>
+<div id="err" role="alert" hidden></div>
+<section id="v-check">
+<style>
+#v-check{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:28px 44px;align-items:start}#v-check>header{grid-column:1/-1;border:0}#v-check>header p{margin-top:10px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;align-items:end}label{display:block;font-size:14px;font-weight:600;line-height:1.3}label>:is(input,select){margin-top:5px;font-weight:400;font-size:16px}.wide{grid-column:1/-1}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input[type=range]{width:100%;height:44px;accent-color:var(--ink)}
+.label{background:var(--y);color:#101418;border-radius:8px;padding:18px 22px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 24px;align-items:end}.label strong{font-size:clamp(34px,5vw,54px);line-height:1.02;font-weight:800;display:block}.label p{max-width:34ch}
+#out{display:grid;gap:22px}.chg td:nth-child(2){color:var(--soft)}.chg td:nth-child(3){font-weight:700}
+#strip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;text-align:center;font-size:14px;font-variant-numeric:tabular-nums}#strip>div{display:flex;flex-direction:column;gap:3px}#strip .c{height:110px;display:flex;align-items:end;border-bottom:2px solid var(--ink)}#strip .c i{width:100%;background:var(--slate);opacity:.45}#strip .in .c i{background:var(--y);opacity:1;outline:1px solid #101418}#strip .x{color:var(--bad);font-weight:800}#strip .m{font-size:18px;line-height:1.3}
+#strip b{font-weight:400}@media(max-width:480px){#strip b{display:none}}@media(max-width:860px){#v-check{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header style="padding:0"><h1>How long will this advice work?</h1><p class="soft" id="lead">A lending model turns someone down and tells them what to change. The model is retrained every 300 loans, so the advice can go out of date. This works out its expiry date.</p></header>
+<form id="f" novalidate autocomplete="off"><h2 class="wide">Applicant</h2><p class="wide small soft" id="who"></p><div class="wide row"><button type="button" id="prev">Previous</button><button type="button" id="next">Next test person</button></div>
+<div id="fields" style="display:contents"></div>
+<label class="wide" id="tl">Decision made at <span id="tw"></span><input type="range" id="t"></label>
+<label>Safety buffer<select id="margin"><option value="0">None, least effort</option><option value="0.1" selected>Some</option><option value="0.2">Large, most effort</option></select></label>
+<label>Dates allowed to break<select id="level"><option value="0.05">1 in 20</option><option value="0.1" selected>1 in 10</option><option value="0.2">1 in 5</option></select></label>
+</form>
+<div id="out" aria-live="polite"></div>
+</section>
+<section id="v-record" hidden>
+<style>
+#v-record{display:grid;gap:36px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 48px}.bars{display:grid;gap:14px;margin-top:16px}.bars .t{height:26px;background:var(--field);position:relative}.bars .t i{position:absolute;inset:0 auto 0 0;background:var(--slate)}.bars .on .t i{background:var(--y);outline:1px solid #101418}.bars .t u{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ink)}.bars .n{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+svg{width:100%;height:240px;display:block;margin-top:14px;overflow:visible}svg text{font:13px Manrope,system-ui,sans-serif;fill:var(--soft)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div><h1 id="rh"></h1><p class="soft" id="rs" style="margin-top:12px"></p></div>
+<div class="two"><div><h3>Issued dates that broke</h3><p class="small soft">The dashed line is the most you allowed.</p><div class="bars" id="b1"></div></div><div><h3>People who got a date, and its average length</h3><p class="small soft">Longer and more is better, if the promises hold.</p><div class="bars" id="b2"></div></div></div>
+<div class="two"><div><h3 id="dh">Advice still working after each update</h3><svg id="decay" role="img"></svg></div><div><h3>Broken dates over time, ShelfLife</h3><svg id="time" role="img"></svg></div></div>
+<div class="row"><button id="save" hidden>Download every period as CSV</button><button id="copyrec">Copy this summary</button></div>
+</section>
+<section id="v-data" hidden>
+<style>#v-data{display:grid;gap:26px}#v-data ul{margin:8px 0 0;padding-left:20px;max-width:68ch}.pick{border:2px dashed var(--slate);border-radius:8px;padding:22px;display:grid;gap:10px;justify-items:start}.pick.over{background:var(--field)}#map{display:grid;gap:20px}#cols select{min-width:150px}#file{max-width:100%}#file::file-selector-button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;margin-inline-end:12px;border:1px solid var(--ink);border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer}.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}</style>
+<div><h1>Test it on your own decisions</h1><p class="soft" style="margin-top:12px">Everything runs in this browser tab. Your file is not uploaded or saved.</p></div>
+<div><h3>What the file needs</h3><ul><li>A CSV with one row per past decision, <b>oldest first</b>.</li><li>One column with the outcome, such as repaid yes or no.</li><li>At least 3,240 complete rows, and number columns that describe each person.</li></ul></div>
+<div class="pick" id="drop"><label for="file" style="font-size:16px">Choose a CSV file, or drop one here</label><input type="file" id="file" accept=".csv,.tsv,.txt,text/csv"><p class="small soft" id="fn"></p><div class="row"><button id="tpl" hidden>Download the loan file as an example</button><button id="back" hidden>Go back to the loan data</button></div></div>
+<div id="map" hidden><div class="set"><label>Outcome column<select id="oc"></select></label><label>Value that means a good outcome<select id="ov"></select></label><label>Date column, only for labels<select id="os"></select></label></div>
+<div class="scroll"><table><thead><tr><th>Number column</th><th>First values</th><th>Can the person change it?</th></tr></thead><tbody id="cols"></tbody></table></div><button class="main" id="go" style="justify-self:start">Work out expiry dates</button></div>
+</section>
+<section id="v-about" hidden>
+<style>#v-about{display:grid;gap:26px}#v-about ol,#v-about ul{margin:8px 0 0;padding-left:22px;max-width:68ch}#v-about li{margin-bottom:6px}</style>
+<h1>How the date is worked out</h1>
+<div class="two"><div><h3>For one person</h3><ol><li>The model of that day scores the applicant from 0 to 100. Under 50 is a no.</li><li>The app finds the smallest change that reaches 50 plus your safety buffer. It only touches things a person can change, and within limits: income by up to 20%, loan amount and debt payments by up to half.</li><li>A second model estimates the chance that this advice survives each of the next ten retrainings, using how it would have fared under the last five models.</li><li>ShelfLife looks at the last 20 finished periods and picks the longest dates whose broken share, <b>among dates actually issued</b>, stays inside your limit.</li></ol></div>
+<div><h3>Why the usual guarantee misleads</h3><p style="margin-top:8px">Standard conformal prediction counts people who were given no date as promises kept. So it can meet a 10% limit on paper while far more of its real dates break. To see it, set the safety buffer to None and open the track record.</p>
+<h3 style="margin-top:22px">What "real" means here</h3><p style="margin-top:8px">The loans are real: 38,527 finished LendingClub loans issued from June 2007 to December 2011, with names and ids removed. The lender approved all of them, so "turned down" means turned down by this app's own model.</p></div></div>
+<div><h3>Limits</h3><ul><li>This is a research demonstration. Do not use it to make or justify a real lending decision.</li><li>The replay learns a loan's outcome at once. In real life that takes years, so real dates would rest on older evidence.</li><li>It assumes people follow the advice exactly, and that doing so causes no other change.</li><li>There is no mathematical proof for ShelfLife yet. Its record is measured, not guaranteed.</li></ul></div>
+</section>
+</main>
+<footer class="small soft" style="padding-block:20px;border-top:1px solid var(--line)"><span id="src">Data: LendingClub loans, 2007 to 2011.</span> Research demonstration, not lending advice.</footer>
+<script src="engine.js"></script><script src="loans-spec.js"></script><script src="core.js"></script><script src="app.js"></script>
+</body></html>

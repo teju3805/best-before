@@ -1,0 +1,6 @@
+__pycache__/
+.cache/
+people.csv.gz
+.venv/
+node_modules/
+.DS_Store

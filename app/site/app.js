@@ -1,0 +1,94 @@
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const pc = (v, d = 1) => v == null ? 'none issued' : (100 * v).toFixed(d) + '%', ups = n => n + (n === 1 ? ' update' : ' updates');
+const show = (c, v) => { const s = Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '–'; return c.unit === '$' ? '$' + s : c.unit === '%' ? s + '%' : c.unit ? s + ' ' + c.unit : s; };
+const S = { t: 100, n: 0, x: null, margin: .1, level: .1, sample: true }; const LEAD = $('lead').textContent; let meta, sum, audit, last, insp, fileName = '', dl = null, seq = 0;
+
+/* ---- engine in a worker; same code on the page if workers are blocked ---- */
+let wk = null, id = 0; const wait = new Map();
+const local = (m, tick) => BBCore.handle(m, tick);
+function start() { return new Promise(ok => { try { const w = new Worker('worker.js'); let up = false; const fail = () => { if (!up) { up = true; wk = null; ok(); } else for (const [k, q] of wait) { wait.delete(k); q.no(Error('The calculation stopped unexpectedly. Reload the page and try again.')); } }; w.onerror = e => { e.preventDefault?.(); fail(); };
+  w.onmessage = e => { const { id, p, r, e: er } = e.data; if (id === 0) { if (!up) { up = true; wk = w; ok(); } return; } const q = wait.get(id); if (!q) return; if (p != null) return q.tick(p); wait.delete(id); er ? q.no(Error(er)) : q.ok(r); };
+  w.postMessage({ id: 0, m: { type: 'ping' } }); setTimeout(() => { if (!up) fail(); }, 6000); } catch { ok(); } }); }
+const ask = (m, tick = () => {}) => wk ? new Promise((ok, no) => { wait.set(++id, { ok, no, tick }); wk.postMessage({ id, m }); }) : local(m, tick);
+function busy(text) { $('busy').hidden = !text; if (text) { $('msg').textContent = text; $('bar').firstChild.style.width = 0; } for (const e of document.querySelectorAll('#margin,#level,#go,#next,#prev,#t,#file,#back')) e.disabled = !!text; }
+const tick = v => { $('bar').firstChild.style.width = 100 * v + '%'; };
+function fail(e) { $('err').hidden = false; $('err').textContent = e.message; $('err').scrollIntoView({ block: 'center' }); } const clear = () => { $('err').hidden = true; };
+
+/* ---- check a person ---- */
+function drawFields() {
+  $('fields').innerHTML = meta.cols.map((c, j) => `<label for="x${j}">${esc(c.label)}${c.unit ? ` (${esc(c.unit)})` : ''}${c.switchTo != null ? `<select id="x${j}"><option>36</option><option>60</option></select>` : `<input type="number" id="x${j}" step="any" inputmode="decimal">`}</label>`).join('');
+  meta.cols.forEach((c, j) => $('x' + j).addEventListener('input', () => { S.sample = false; check(); }));
+}
+function putFields() { meta.cols.forEach((c, j) => { $('x' + j).value = S.x[j]; }); }
+function readFields() { let ok = true; const x = meta.cols.map((c, j) => { const e = $('x' + j), v = e.value === '' ? NaN : Number(e.value), bad = !Number.isFinite(v) || (meta.loans && v < 0) || (meta.loans && c.unit === '%' && v > 200); e.setAttribute('aria-invalid', bad); if (bad) ok = false; return v; }); return ok ? x : null; }
+function when(t) { const s = meta.stamps[t]; return `update ${t + 1} of ${meta.W}${s ? ` (${s})` : ''}`; }
+async function sample(n) { S.n = n; const r = await ask({ type: 'sample', t: S.t, n }); if (!r) { S.x = meta.cols.map(() => 0); S.info = null; } else { S.x = r.x.slice(); S.info = r; S.n = ((n % r.of) + r.of) % r.of; } S.sample = true; putFields(); return check(); }
+function who() { $('tw').textContent = when(S.t); $('who').textContent = S.sample && S.info ? `${meta.loans ? 'Real loan record' : 'Record from your file'}, ${S.n + 1} of ${S.info.of} turned down at this update. Edit any value.` : 'Values you entered.'; }
+async function check() {
+  who(); const me = ++seq, x = readFields(); if (!x) { last = null; $('out').innerHTML = '<p>Fill in every field with a valid number to see the advice.</p>'; return; }
+  S.x = x; const r = await ask({ type: 'check', t: S.t, x }); if (me !== seq) return; last = r; drawCheck(r);
+}
+function drawCheck(r) {
+  const sc = Math.round(100 * r.score);
+  if (r.status === 'approved') { $('out').innerHTML = `<div class="label"><div>Decision<strong>Accepted</strong></div><p>Score ${sc} out of 100. The pass mark is 50, so no advice is needed.</p></div>`; return; }
+  if (r.status === 'stuck') { $('out').innerHTML = `<div class="label"><div>Decision<strong>Turned down</strong></div><p>Score ${sc} out of 100.</p></div><h3>No realistic advice</h3><p>Even the largest changes this app is willing to suggest would not get this person accepted${S.margin ? ' with your safety buffer. Try a smaller buffer' : ''}.</p>`; return; }
+  const L = r.dates.issued, ch = meta.cols.map((c, j) => [c, S.x[j], r.x[j]]).filter(a => a[1] !== a[2]), known = r.future.length;
+  const verdict = !known ? 'This is the newest model, so what happens next is not known yet.' : r.broke ? (r.lasted < L ? `The date was wrong: the advice stopped working at update ${r.lasted + 1}.` : L ? `The promise held. The advice stopped working at update ${r.lasted + 1}, after the date.` : `The advice stopped working at update ${r.lasted + 1}.`) : known < 10 ? `The advice has worked for all ${ups(known)} so far.` : 'The advice still worked after all ten updates.';
+  $('out').innerHTML = `<div class="label"><div>Best before<strong>${L ? ups(L) : 'No date'}</strong></div><p>${L >= 10 ? 'Ten updates is the longest date this app gives.' : L ? `Act before the model has been retrained ${L === 1 ? 'more than once' : `more than ${L} times`}.` : 'Too risky to promise. This advice could fail at the very next update.'}</p></div>
+<div><h2>Change this to be accepted</h2><div class="scroll"><table class="chg" style="margin-top:8px"><thead><tr><th>What</th><th>Now</th><th>Change to</th></tr></thead><tbody>${ch.map(([c, a, b]) => `<tr><td>${esc(c.label)}</td><td>${esc(show(c, a))}</td><td>${esc(show(c, b))}</td></tr>`).join('')}</tbody></table></div><p class="small soft" style="margin-top:8px">Score now ${sc} out of 100. After these changes, ${Math.round(100 * r.after)}. The pass mark is 50.</p></div>
+<div><h2>What happened next</h2><p style="margin:8px 0 14px">${verdict}</p><div id="strip" role="img" aria-label="${esc(r.S.map((v, k) => `After ${ups(k + 1)}: ${Math.round(100 * v)}% expected chance, ${k < known ? (r.future[k] ? 'accepted' : 'turned down') : 'not known'}`).join('. '))}">${r.S.map((v, k) => `<div class="${k < L ? 'in' : ''}"><span>${Math.round(100 * v)}<b>%</b></span><span class="c"><i style="height:${100 * v}%"></i></span><span>${k + 1}</span><span class="m ${k < known && !r.future[k] ? 'x' : ''}">${k < known ? (r.future[k] ? '✓' : '✕') : '?'}</span></div>`).join('')}</div>
+<p class="small soft" style="margin-top:10px">Bars: chance the advice still works after each update, estimated on the day. Yellow: inside the date. Below: ✓ accepted, ✕ turned down, by the models that followed in this replay.</p></div>
+<div class="row"><button class="main" id="copy">Copy as a note to the applicant</button><span class="small" id="cs" role="status"></span></div>`;
+  $('copy').onclick = () => copy(note(ch, L), $('cs'));
+}
+function note(ch, L) { return `Your application was not accepted this time.\n\nIt would be accepted today if you made these changes:\n${ch.map(([c, a, b]) => `- ${c.label}: from ${show(c, a)} to ${show(c, b)}`).join('\n')}\n\n${L ? `Best before: the next ${ups(L)} of our decision model. We aim for at least ${Math.round(100 - 100 * S.level)} in 100 of these dates to hold, so this is not a guarantee.` : 'We cannot say how long this advice will stay valid. Please check again before you act on it.'}`; }
+async function copy(t, el) { try { await navigator.clipboard.writeText(t); el.textContent = 'Copied.'; } catch { el.innerHTML = '<textarea readonly rows="8" style="width:100%;font:inherit" aria-label="Text to copy"></textarea>'; el.firstChild.value = t; el.firstChild.select(); } }
+
+/* ---- track record ---- */
+const RULES = [['issued', 'ShelfLife'], ['usual', 'Standard conformal'], ['shared', 'Same date for everyone']];
+function drawRecord() {
+  const s = sum, i = s.issued, u = s.usual; $('rh').textContent = i.dates ? `${pc(i.broken)} of ShelfLife's dates broke, against a limit of ${pc(S.level, 0)}` : 'ShelfLife issued no dates at these settings';
+  $('rs').textContent = `Checked on ${s.people.toLocaleString('en-US')} people turned down across ${s.periods} model updates in ${meta.name}. Each date used only what was known that day. ${pc(s.stuck)} of people turned down had no realistic advice and are not counted. Safety buffer: ${$('margin').selectedOptions[0].textContent.toLowerCase()}.${u.broken != null && u.broken > S.level * 1.25 && u.all <= S.level * 1.1 ? ` Standard conformal looks fine counted over everyone (${pc(u.all)}), but ${pc(u.broken)} of the dates it really issued broke.` : ''}`;
+  const top = Math.max(.12, S.level * 1.25, ...RULES.map(r => s[r[0]].broken || 0)) * 1.05;
+  $('b1').innerHTML = RULES.map(([k, n]) => `<div class="${k === 'issued' ? 'on' : ''}"><div class="n"><span>${n}</span><span>${pc(s[k].broken)}</span></div><div class="t"><i style="width:${100 * (s[k].broken || 0) / top}%"></i><u style="left:${100 * S.level / top}%"></u></div></div>`).join('');
+  $('b2').innerHTML = RULES.map(([k, n]) => `<div class="${k === 'issued' ? 'on' : ''}"><div class="n"><span>${n}</span><span>${pc(s[k].given, 0)}, ${s[k].length.toFixed(1)} updates</span></div><div class="t"><i style="width:${100 * s[k].given}%"></i></div></div>`).join('');
+  drawCharts();
+}
+function chart(el, n, max, fmt, xl, body, label) { const W = el.clientWidth, Hh = 240, L = 44, R = 8, T = 8, Bm = 40; if (!W) return; const X = i => L + (W - L - R) * (n > 1 ? i / (n - 1) : 0), Y = v => T + (Hh - T - Bm) * (1 - v / max); let g = ''; for (let k = 0; k <= 4; k++) g += `<line x1="${L}" x2="${W - R}" y1="${Y(max * k / 4)}" y2="${Y(max * k / 4)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(max * k / 4) + 4}" text-anchor="end">${fmt(max * k / 4)}</text>`;
+  el.setAttribute('viewBox', `0 0 ${W} ${Hh}`); el.setAttribute('aria-label', label); el.innerHTML = g + body(X, Y, W, Hh) + `<text x="${(W + L) / 2}" y="${Hh - 2}" text-anchor="middle">${xl}</text>`; }
+function drawCharts() {
+  if (!sum || $('v-record').hidden) return; const d = sum.decay;
+  chart($('decay'), 11, 1, v => Math.round(100 * v) + '%', 'Model updates since the advice', (X, Y, W, Hh) => `<path d="M${d.map((v, i) => X(i) + ' ' + Y(v)).join('L')}" fill="none" stroke="var(--ink)" stroke-width="3"/>` + d.map((v, i) => `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--ink)"/><text x="${X(i)}" y="${Hh - 22}" text-anchor="middle">${i}</text>`).join(''), 'Share of advice still working: ' + d.map((v, i) => `${i}: ${pc(v, 0)}`).join(', '));
+  const a = audit.filter(r => r.known), v = a.map(r => r.issued.given ? r.issued.broken / r.issued.given : null), mx = Math.max(.2, S.level * 1.2, ...v.map(q => q || 0)), max = Math.ceil(mx * 5) / 5;
+  chart($('time'), a.length, max, q => Math.round(100 * q) + '%', 'Model update when the date was issued', (X, Y, W, Hh) => { const w = Math.max(2, (W - 60) / a.length - 2), ev = Math.ceil(a.length / 4); return v.map((q, i) => q ? `<rect x="${X(i) - w / 2}" y="${Y(q)}" width="${w}" height="${Y(0) - Y(q)}" fill="${q > S.level ? 'var(--bad)' : 'var(--slate)'}"/>` : '').join('') + `<line x1="44" x2="${W - 8}" y1="${Y(S.level)}" y2="${Y(S.level)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 4"/>` + a.map((r, i) => i % ev === 0 ? `<text x="${X(i)}" y="${Hh - 22}" text-anchor="${i ? 'middle' : 'start'}">${esc(r.stamp || r.t + 1)}</text>` : '').join(''); }, `Broken share by period, highest ${pc(Math.max(0, ...v.map(q => q || 0)))}`);
+}
+const recordCSV = () => 'update,label,people,' + RULES.flatMap(([k]) => { const n = { issued: 'shelflife', usual: 'standard_conformal', shared: 'same_date' }[k]; return [n + '_dates', n + '_broken']; }).join() + '\n' + audit.filter(r => r.known).map(r => [r.t + 1, '"' + String(r.stamp).replace(/"/g, '""') + '"', r.n, ...RULES.flatMap(([k]) => [r[k].given, r[k].broken])].join()).join('\n') + '\n';
+
+/* ---- runs and data ---- */
+function accept(r, isNew) { ({ meta, summary: sum, audit } = r); meta.loans = meta.name.startsWith('LendingClub'); if (isNew) { drawFields(); $('t').min = meta.first; $('t').max = meta.W - 1; $('src').textContent = `Data: ${meta.name}, ${meta.rows.toLocaleString('en-US')} rows.`; $('back').hidden = meta.loans; $('lead').textContent = meta.loans ? LEAD : `A model turns someone down and tells them what to change. It is retrained every ${meta.block} rows of your file, so the advice can go out of date. This works out its expiry date.`; } drawRecord(); }
+async function rerun() { const a = +$('margin').value, b = +$('level').value; clear(); busy(a === S.margin ? 'Setting new dates…' : 'Replaying every loan with the new buffer. This takes about ten seconds…'); const old = [S.margin, S.level]; try { const r = await ask({ type: 'run', margin: a, level: b }, tick); S.margin = a; S.level = b; accept(r); await (S.sample ? sample(S.n) : check()); } catch (e) { [S.margin, S.level] = old; $('margin').value = old[0]; $('level').value = old[1]; fail(e); } busy(); }
+async function loans(s) { clear(); busy('Loading 38,527 real loans…'); try { const r = await ask({ type: 'loans', margin: S.margin, level: S.level }, tick); accept(r, true); if (s && s.x && s.t) { S.t = s.t; S.x = s.x; S.sample = false; $('t').value = S.t; putFields(); await check(); } else { const o = await ask({ type: 'opening' }); S.t = o.t; $('t').value = S.t; await sample(o.n); } } catch (e) { fail(e); } busy(); }
+async function read(f) {
+  clear(); $('map').hidden = true; if (!f) return; if (f.size > 6e7) return fail(Error('This file is over 60 MB. Use a smaller extract.')); fileName = f.name; busy('Reading ' + f.name + '…');
+  try { insp = await ask({ type: 'inspect', text: await f.text() }); $('fn').textContent = `${f.name}: ${insp.rows.toLocaleString('en-US')} rows, ${insp.header.length} columns.`; const ok = insp.header.filter((h, j) => insp.values[j] && insp.values[j].length > 1); if (!ok.length) throw Error('No column has between 2 and 12 different values, so none can be the outcome.'); const o = a => a.map(h => `<option value="${esc(h)}">${esc(h)}</option>`).join('');
+    const two = ok.filter(h => insp.values[insp.header.indexOf(h)].length === 2); $('oc').innerHTML = o(ok); $('oc').value = two.find(h => /repaid|default|outcome|status|target|label|class|approved|result/i.test(h)) || two.at(-1) || ok.at(-1); $('os').innerHTML = '<option value="">None</option>' + o(insp.header); $('os').value = insp.header.find(h => /date|month|issued|time|year|when/i.test(h)) || ''; outcome(); $('map').hidden = false; } catch (e) { fail(e); } busy();
+}
+function outcome() { const j = insp.header.indexOf($('oc').value), v = insp.values[j]; $('ov').innerHTML = v.map(([k, n]) => `<option value="${esc(k)}">${esc(k)} (${n.toLocaleString('en-US')} rows)</option>`).join(''); const g = v.find(([k]) => /^(yes|good|paid|fully paid|approved|1|true)$/i.test(k)); if (g) $('ov').value = g[0];
+  $('cols').innerHTML = insp.numeric.filter(h => h !== $('oc').value).map(h => { const c = insp.header.indexOf(h), sk = /(^|_)id$|^id/i.test(h); return `<tr><td>${esc(h)}</td><td class="soft">${esc(insp.preview.map(r => r[c]).join(', '))}</td><td><select data-c="${esc(h)}" aria-label="${esc(h)}"><option value="fixed">No, but use it</option><option value="either">Yes, up or down</option><option value="up">Yes, only up</option><option value="down">Yes, only down</option><option value="skip"${sk ? ' selected' : ''}>Leave it out</option></select></td></tr>`; }).join('') || '<tr><td colspan="3">No number columns found.</td></tr>'; }
+async function upload() { clear(); const f = [...document.querySelectorAll('#cols select')].filter(e => e.value !== 'skip').map(e => ({ key: e.dataset.c, dir: e.value })); busy('Replaying your data…'); try { const r = await ask({ type: 'upload', name: fileName, margin: S.margin, level: S.level, spec: { outcome: $('oc').value, good: $('ov').value, stamp: $('os').value || null, features: f } }, tick); accept(r, true); const o = await ask({ type: 'opening' }); S.t = o.t; $('t').value = S.t; await sample(o.n); location.hash = 'record'; } catch (e) { fail(e); } busy(); }
+
+/* ---- wiring ---- */
+function route() { const v = ['check', 'record', 'data', 'about'].find(k => '#' + k === location.hash) || 'check'; for (const k of ['check', 'record', 'data', 'about']) $('v-' + k).hidden = k !== v; for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); scrollTo(0, 0); drawCharts(); }
+addEventListener('hashchange', route); route(); const ro = new ResizeObserver(drawCharts); ro.observe($('decay'));
+$('f').addEventListener('submit', e => e.preventDefault()); $('next').onclick = () => sample(S.n + 1).catch(fail); $('prev').onclick = () => sample(S.n - 1).catch(fail);
+$('t').addEventListener('input', () => { S.t = +$('t').value; who(); }); $('t').addEventListener('change', () => { S.t = +$('t').value; (S.sample ? sample(0) : check()).catch(fail); });
+$('margin').onchange = $('level').onchange = rerun; $('oc').onchange = outcome; $('go').onclick = upload; $('back').onclick = () => loans().then(() => { location.hash = 'check'; });
+$('file').onchange = e => read(e.target.files[0]); const D = $('drop'); D.ondragover = e => { e.preventDefault(); D.classList.add('over'); }; D.ondragleave = () => D.classList.remove('over'); D.ondrop = e => { e.preventDefault(); D.classList.remove('over'); read(e.dataTransfer.files[0]); };
+$('copyrec').onclick = async () => { const b = $('copyrec'), t = $('rh').textContent + '. ' + $('rs').textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { b.textContent = 'Copying is blocked here'; } setTimeout(() => { b.textContent = 'Copy this summary'; }, 2000); };
+window.claude?.use?.('downloads').then(d => { if (!d) return; dl = d; $('save').hidden = $('tpl').hidden = false; }).catch(() => {});
+$('save').onclick = () => dl.save({ filename: 'best-before-track-record.csv', data: recordCSV() }).catch(() => {}); $('tpl').onclick = async () => { try { let t = await ask({ type: 'template' }); if (!t) t = await (await fetch('loans.csv')).text(); await dl.save({ filename: 'loans-example.csv', data: t }); } catch { } };
+window.claude?.hot?.snapshot?.(() => meta?.loans ? { t: S.t, x: S.sample ? null : S.x, margin: S.margin, level: S.level } : {});
+const boot = async d => { if (d && d.margin != null) { S.margin = d.margin; S.level = d.level; $('margin').value = d.margin; $('level').value = d.level; } await start(); loans(d); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data || {});
+}

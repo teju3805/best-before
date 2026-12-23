@@ -1,5 +1,7 @@
 # Best Before: Do Expiry Dates on AI Advice Keep Their Promises?
 
+**Live app: [best-before-pied.vercel.app](https://best-before-pied.vercel.app)** | [Play the game](https://best-before-pied.vercel.app/#play) | [See the main finding in the fridge](https://best-before-pied.vercel.app/#record)
+
 When a model rejects someone, "algorithmic recourse" tells them what to change to be accepted. But the model keeps being retrained, so the advice can go stale. This project asks: **can each piece of advice carry an expiry date that is actually kept?**
 
 ![Main figure](main_figure.png)
@@ -84,7 +86,9 @@ Game scoring: +1 per update for a date that holds, -20 for one that breaks. Half
 
 Fonts in `app/site/fonts` (Bowlby One, Figtree, VT323) are under the SIL Open Font License.
 
-## Put it on Vercel
+## Hosting
+
+The app is live at https://best-before-pied.vercel.app. To host your own copy:
 
 `vercel.json` is ready: static files from `app/site`, no build step. On vercel.com choose Add New, Project, import this repository, and click Deploy without changing any settings. Every push to `main` then updates the site.
 

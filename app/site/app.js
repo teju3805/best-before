@@ -2,7 +2,7 @@
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), all = q => [...document.querySelectorAll(q)];
 const pc = (v, d = 1) => v == null ? 'none issued' : (100 * v).toFixed(d) + '%', ups = n => n + (n === 1 ? ' update' : ' updates'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const show = (c, v) => { const s = Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '–'; return c.unit === '$' ? '$' + s : c.unit === '%' ? s + '%' : c.unit ? s + ' ' + c.unit : s; };
-const S = { t: 100, n: 0, x: null, margin: .1, level: .1, sample: true, count: 'all' }, ROUNDS = 8, COST = 20; let meta, sum, audit, last, insp, records = null, fileName = '', dl = null, seq = 0;
+const S = { t: 100, n: 0, x: null, margin: .1, level: .1, sample: true, count: 'all' }, LINK = 'https://best-before-pied.vercel.app', ROUNDS = 8, COST = 20; let meta, sum, audit, last, insp, records = null, fileName = '', dl = null, seq = 0;
 
 /* ---- engine in a worker; same code on the page if workers are blocked ---- */
 let wk = null, id = 0; const wait = new Map();
@@ -54,7 +54,7 @@ function finish(L, r) {
 function over() {
   G.phase = 'end'; $('game').hidden = true; $('end').hidden = false; $('pp').hidden = true; const held = G.log.filter(l => l[2] > 0).length, broke = G.log.filter(l => l[2] < 0).length, key = 'bb-best', old = store(key), best = meta.loans && (old == null || G.you > +old); if (best) store(key, G.you);
   $('ph').textContent = G.you > G.sl ? 'You beat ShelfLife' : G.you === G.sl ? 'You tied with ShelfLife' : 'ShelfLife wins this shift'; const R = [['You', G.you, 1], ['ShelfLife', G.sl], ['Standard conformal', G.std]].sort((a, b) => b[1] - a[1]);
-  const text = `Best Before: I scored ${sgn(G.you)} stamping expiry dates on AI advice. ShelfLife scored ${sgn(G.sl)}. ${held} of my dates held and ${broke} broke.`;
+  const text = `Best Before: I scored ${sgn(G.you)} stamping expiry dates on AI advice. ShelfLife scored ${sgn(G.sl)}. ${held} of my dates held and ${broke} broke. Beat me: ${LINK}`;
   $('end').innerHTML = `${carton(G.you > G.sl ? 'fresh' : G.you < 0 ? 'sour' : 'calm', 'SHIFT\nOVER')}<div><p><b>${held} of your dates held, ${broke} broke.</b>${best && old != null ? ' That is your best shift yet.' : old != null && meta.loans ? ` Your best shift is ${sgn(Math.max(+old, G.you))}.` : ''} ${meta.loans && S.margin === .1 && S.level === .1 ? 'ShelfLife averages about 8 a shift.' : ''}</p><div class="rank">${R.map(([n, v, m]) => `<div class="${m ? 'me' : ''}"><span>${n}</span><span>${sgn(v)}</span></div>`).join('')}</div><div class="row"><button class="main" id="again">Work another shift</button><button id="brag">Copy my score</button><button id="tofridge">See the fridge</button></div><p class="small" id="bs" role="status" style="margin-top:10px"></p></div>`;
   $('again').onclick = () => deal().catch(fail); $('brag').onclick = () => copy(text, $('bs')); $('tofridge').onclick = () => { location.hash = 'record'; }; if (G.you > G.sl) sfx.win();
 }
@@ -139,7 +139,7 @@ $('t').addEventListener('input', () => { S.t = +$('t').value; who(); }); $('t').
 $('margin').onchange = $('level').onchange = () => rerun(+$('margin').value, +$('level').value); $('kc').onclick = e => { const v = e.target.dataset.v; if (v) { S.count = v; sfx.dial(5); drawRecord(); } }; $('km').onclick = e => { const v = e.target.dataset.v; if (v && +v !== S.margin) rerun(+v, S.level); }; $('kl').onclick = e => { const v = e.target.dataset.v; if (v && +v !== S.level) rerun(S.margin, +v); };
 $('oc').onchange = outcome; $('go').onclick = upload; $('back').onclick = () => loans().then(() => { location.hash = 'play'; });
 $('file').onchange = e => read(e.target.files[0]); const D = $('drop'); D.ondragover = e => { e.preventDefault(); D.classList.add('over'); }; D.ondragleave = () => D.classList.remove('over'); D.ondrop = e => { e.preventDefault(); D.classList.remove('over'); read(e.dataTransfer.files[0]); };
-$('copyrec').onclick = async () => { const b = $('copyrec'), t = $('rh').textContent + '. ' + $('rs').textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { b.textContent = 'Copying is blocked here'; } setTimeout(() => { b.textContent = 'Copy this result'; }, 2000); };
+$('copyrec').onclick = async () => { const b = $('copyrec'), t = $('rh').textContent + '. ' + $('rs').textContent + ' ' + LINK + '/#record'; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { b.textContent = 'Copying is blocked here'; } setTimeout(() => { b.textContent = 'Copy this result'; }, 2000); };
 // Inside Claude, downloads go through its own prompt. Anywhere else (Vercel, your computer) the browser saves the file.
 const plainSave = { save: async ({ filename, data }) => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } };
 (window.claude?.use ? window.claude.use('downloads') : Promise.resolve(plainSave)).then(d => { if (!d) return; dl = d; $('save').hidden = $('tpl').hidden = false; }).catch(() => {});

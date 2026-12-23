@@ -45,7 +45,7 @@ with sync_playwright() as p:
         if r==1: g.screenshot(path=OUT+'/done.png',full_page=True)
         g.click('#onward')
     T('shift ends with a ranking',g.locator('#end .rank div').count()==3 and num(g.locator('#end .me span').nth(1).inner_text())==you,g.locator('#ph').inner_text()); g.screenshot(path=OUT+'/end.png',full_page=True)
-    g.context.grant_permissions(['clipboard-read','clipboard-write']); g.click('#brag'); g.wait_for_timeout(200); T('score copies','stamping expiry dates' in g.evaluate('navigator.clipboard.readText()'),g.evaluate('navigator.clipboard.readText()'))
+    g.context.grant_permissions(['clipboard-read','clipboard-write']); g.click('#brag'); g.wait_for_timeout(200); T('score copies','stamping expiry dates' in g.evaluate('navigator.clipboard.readText()') and 'https://best-before-pied.vercel.app' in g.evaluate('navigator.clipboard.readText()'),g.evaluate('navigator.clipboard.readText()'))
     g.click('#again'); g.wait_for_selector('#stamp'); T('new shift starts at zero',g.locator('#sy').inner_text()=='0')
     g.click('#stamp'); room(g,'check'); g.wait_for_timeout(5500); room(g,'play'); T('leaving mid-round does not break it',g.locator('#onward').count()==1)
     g.click('#snd'); T('sound switches off',g.locator('#snd').inner_text()=='Sound off'); g.reload(); idle(g); T('sound choice is remembered',g.locator('#snd').inner_text()=='Sound off')

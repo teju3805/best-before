@@ -84,12 +84,16 @@ Game scoring: +1 per update for a date that holds, -20 for one that breaks. Half
 
 Fonts in `app/site/fonts` (Bowlby One, Figtree, VT323) are under the SIL Open Font License.
 
+## Put it on Vercel
+
+`vercel.json` is ready: static files from `app/site`, no build step. On vercel.com choose Add New, Project, import this repository, and click Deploy without changing any settings. Every push to `main` then updates the site.
+
 ## Run the tests
 
 ```
 pip install -r requirements.txt -r app/requirements-test.txt
 node --test --test-reporter=spec app/tests/engine.test.js     # 22 engine tests, about 3 minutes, needs Node 22
-python app/tests/browser_test.py                              # 63 browser checks, needs Chrome
+python app/tests/browser_test.py                              # 64 browser checks, needs Chrome
 ```
 
 ## Rerun the experiments
@@ -100,7 +104,7 @@ python run_experiments.py          # about 13 minutes on 2 cores, downloads the 
 python run_experiments.py --sba    # also uses real loans (see below)
 ```
 
-The loan study and the web app are in `app/`: `node tests/loan_study.js` reruns the loan results, `node --test tests/engine.test.js` runs 22 engine tests, and `python3 tests/browser_test.py` runs 63 browser checks (needs Node 22, scikit-learn, SciPy, Playwright and Chrome). `app/prep_loans.py` rebuilds the loan file from the public LendingClub 2007-2011 case-study CSV.
+The loan study and the web app are in `app/`: `node tests/loan_study.js` reruns the loan results, `node --test tests/engine.test.js` runs 22 engine tests, and `python3 tests/browser_test.py` runs 64 browser checks (needs Node 22, scikit-learn, SciPy, Playwright and Chrome). `app/prep_loans.py` rebuilds the loan file from the public LendingClub 2007-2011 case-study CSV.
 
 The `--sba` option is an untested loader for a second loan dataset.
 

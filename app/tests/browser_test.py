@@ -1,10 +1,10 @@
 """End-to-end test in Chrome. usage: python3 browser_test.py"""
-import http.server,threading,functools,re,csv,io,random,math,sys,os
+import json,http.server,threading,functools,re,csv,io,random,math,sys,os
 from playwright.sync_api import sync_playwright
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','site'); OUT=os.environ.get('SHOTS',os.path.join(__import__('tempfile').gettempdir(),'best-before-shots')); os.makedirs(OUT,exist_ok=True)
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
-    def end_headers(s): s.send_header('Content-Security-Policy',"default-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.gstatic.com data: blob:");super().end_headers()
+    def end_headers(s): [s.send_header(h['key'],h['value']) for h in json.load(open(os.path.join(ROOT,'..','..','vercel.json')))['headers'][1]['headers']];super().end_headers()
 srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=ROOT)); threading.Thread(target=srv.serve_forever,daemon=True).start(); URL=f'http://127.0.0.1:{srv.server_port}/index.html'
 res=[]
 def T(n,ok,info=''): res.append(ok); print(('PASS ' if ok else 'FAIL ')+n,info,flush=True)
@@ -92,6 +92,9 @@ with sync_playwright() as p:
     g=new(); g.goto(URL); idle(g); g.wait_for_timeout(7000); room(g,'check'); g.select_option('#margin','0.2'); idle(g); T('still works after sitting idle',g.input_value('#margin')=='0.2' and not g.locator('#err').is_visible())
     g=new(reduced_motion='reduce'); g.goto(URL); idle(g); g.click('#stamp'); g.wait_for_selector('#onward',timeout=5000); T('reduced motion respected',g.evaluate("getComputedStyle(document.querySelector('#big .body')).animationName")=='none')
     g=new(init="Object.defineProperty(window,'localStorage',{get(){throw Error('no')}})"); g.goto(URL); idle(g); T('works with storage blocked',g.locator('#stamp').is_visible() and not g.errs)
+    g=new(accept_downloads=True); g.goto(URL); idle(g); room(g,'record')
+    with g.expect_download() as dl: g.click('#save')
+    T('plain browser download works outside Claude',dl.value.suggested_filename=='best-before-track-record.csv' and open(dl.value.path()).read().startswith('update,label') and not g.errs)
     # workers blocked
     g=new(init='delete window.Worker;window.Worker=undefined'); g.goto(URL); idle(g); T('works with background workers blocked',g.locator('#stamp').is_visible() and not g.errs,str(g.errs[:2]))
     # data missing

@@ -140,7 +140,9 @@ $('margin').onchange = $('level').onchange = () => rerun(+$('margin').value, +$(
 $('oc').onchange = outcome; $('go').onclick = upload; $('back').onclick = () => loans().then(() => { location.hash = 'play'; });
 $('file').onchange = e => read(e.target.files[0]); const D = $('drop'); D.ondragover = e => { e.preventDefault(); D.classList.add('over'); }; D.ondragleave = () => D.classList.remove('over'); D.ondrop = e => { e.preventDefault(); D.classList.remove('over'); read(e.dataTransfer.files[0]); };
 $('copyrec').onclick = async () => { const b = $('copyrec'), t = $('rh').textContent + '. ' + $('rs').textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; } catch { b.textContent = 'Copying is blocked here'; } setTimeout(() => { b.textContent = 'Copy this result'; }, 2000); };
-window.claude?.use?.('downloads').then(d => { if (!d) return; dl = d; $('save').hidden = $('tpl').hidden = false; }).catch(() => {});
+// Inside Claude, downloads go through its own prompt. Anywhere else (Vercel, your computer) the browser saves the file.
+const plainSave = { save: async ({ filename, data }) => { const a = document.createElement('a'), u = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); } };
+(window.claude?.use ? window.claude.use('downloads') : Promise.resolve(plainSave)).then(d => { if (!d) return; dl = d; $('save').hidden = $('tpl').hidden = false; }).catch(() => {});
 $('save').onclick = () => dl.save({ filename: 'best-before-track-record.csv', data: recordCSV() }).catch(() => {}); $('tpl').onclick = async () => { try { await dl.save({ filename: 'loans-example.csv', data: await ask({ type: 'template' }) || await (await fetch('loans.csv')).text() }); } catch { } };
 window.claude?.hot?.snapshot?.(() => meta?.loans ? { t: S.t, x: S.sample ? null : S.x, margin: S.margin, level: S.level, seed: G.seed } : {});
 const boot = async d => { if (d && d.margin != null) { S.margin = d.margin; S.level = d.level; $('margin').value = d.margin; $('level').value = d.level; } await start(); loans(d); };

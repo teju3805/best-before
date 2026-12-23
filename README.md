@@ -1,6 +1,6 @@
 # Best Before: Do Expiry Dates on AI Advice Keep Their Promises?
 
-**Live app: [best-before-pied.vercel.app](https://best-before-pied.vercel.app)** | [Play the game](https://best-before-pied.vercel.app/#play) | [See the main finding in the fridge](https://best-before-pied.vercel.app/#record)
+**Live app: [best-before-pied.vercel.app](https://best-before-pied.vercel.app)** | [Play the game](https://best-before-pied.vercel.app/#play) | [See the main finding](https://best-before-pied.vercel.app/#record)
 
 When a model rejects someone, "algorithmic recourse" tells them what to change to be accepted. But the model keeps being retrained, so the advice can go stale. This project asks: **can each piece of advice carry an expiry date that is actually kept?**
 
@@ -80,7 +80,7 @@ python app/serve.py
 
 It opens http://127.0.0.1:8000 in your browser. Press Ctrl+C to stop. It needs only Python 3 (use `python3` on Mac or Linux). Opening `index.html` by double-click does not work, because browsers block it from reading the loan file.
 
-The app is a small dairy shop. **Play**: guess how long real advice will last, stamp the carton, and race ShelfLife over eight customers. **Mix your own**: sliders that rescore an applicant live. **The fridge**: 100 cartons per method, counted over everyone or only over issued dates, which shows finding 2 directly. **Bring milk**: run it all on your own CSV.
+The app opens with a one-minute scroll story that explains the idea, then becomes a small dairy shop. **Play**: guess how long real advice will last, stamp the carton, and race ShelfLife over eight customers. **Try a person**: sliders that rescore an applicant live. **Results**: 100 cartons per method, counted over everyone or only over issued dates, which shows finding 2 directly. **Your data**: run it all on your own CSV.
 
 Game scoring: +1 per update for a date that holds, -20 for one that breaks. Half the customers are drawn from people whose advice fails under at least one of the last five models, the rest from everyone. Nobody is picked by outcome. Over 20,000 simulated customers, ShelfLife averages 8.4 points per shift, standard conformal 6.2, and always stamping 3 loses 21. These game numbers are not paper results, because the customer mix is deliberately harder.
 
@@ -97,7 +97,7 @@ The app is live at https://best-before-pied.vercel.app. To host your own copy:
 ```
 pip install -r requirements.txt -r app/requirements-test.txt
 node --test --test-reporter=spec app/tests/engine.test.js     # 22 engine tests, about 3 minutes, needs Node 22
-python app/tests/browser_test.py                              # 64 browser checks, needs Chrome
+python app/tests/browser_test.py                              # 76 browser checks, needs Chrome
 ```
 
 ## Rerun the experiments
@@ -108,7 +108,7 @@ python run_experiments.py          # about 13 minutes on 2 cores, downloads the 
 python run_experiments.py --sba    # also uses real loans (see below)
 ```
 
-The loan study and the web app are in `app/`: `node tests/loan_study.js` reruns the loan results, `node --test tests/engine.test.js` runs 22 engine tests, and `python3 tests/browser_test.py` runs 64 browser checks (needs Node 22, scikit-learn, SciPy, Playwright and Chrome). `app/prep_loans.py` rebuilds the loan file from the public LendingClub 2007-2011 case-study CSV.
+The loan study and the web app are in `app/`: `node tests/loan_study.js` reruns the loan results, `node --test tests/engine.test.js` runs 22 engine tests, and `python3 tests/browser_test.py` runs 76 browser checks (needs Node 22, scikit-learn, SciPy, Playwright and Chrome). `app/prep_loans.py` rebuilds the loan file from the public LendingClub 2007-2011 case-study CSV.
 
 The `--sba` option is an untested loader for a second loan dataset.
 

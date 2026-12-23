@@ -5,7 +5,7 @@ ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','site'); OUT=o
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
     def end_headers(s): [s.send_header(h['key'],h['value']) for h in json.load(open(os.path.join(ROOT,'..','..','vercel.json')))['headers'][1]['headers']];super().end_headers()
-srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=ROOT)); threading.Thread(target=srv.serve_forever,daemon=True).start(); URL=f'http://127.0.0.1:{srv.server_port}/index.html'
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(H,directory=ROOT)); threading.Thread(target=srv.serve_forever,daemon=True).start(); URL=f'http://127.0.0.1:{srv.server_port}/index.html#play'
 res=[]
 def T(n,ok,info=''): res.append(ok); print(('PASS ' if ok else 'FAIL ')+n,info,flush=True)
 def syn(n=5000,seed=1,bad=None,html=False):
@@ -71,7 +71,7 @@ with sync_playwright() as p:
     # fridge
     room(g,'record'); T('fridge has three shelves of 100',g.locator('.milk i').count()==300 and g.locator('#decay circle').count()==11)
     g.click('#save'); g.wait_for_timeout(200); R=list(csv.DictReader(io.StringIO(g.evaluate('saved[0].data')))); k=sum(int(r['shelflife_broken']) for r in R)/sum(int(r['shelflife_dates']) for r in R)
-    g.click('#kc button[data-v=dates]'); T('downloaded CSV adds up to the shelf',f'{100*k:.1f}% sour' in g.locator('#fridge').inner_text(),f'{len(R)} updates, {100*k:.1f}%'); g.click('#kc button[data-v=all]')
+    g.click('#kc button[data-v=dates]'); T('downloaded CSV adds up to the shelf',f'{100*k:.1f}% broken' in g.locator('#fridge').inner_text(),f'{len(R)} updates, {100*k:.1f}%'); g.click('#kc button[data-v=all]')
     t=time.time(); g.click('#km button[data-v="0"]'); g.wait_for_timeout(120); s=g.locator('#rh').inner_text(); T('changing the buffer answers at once','9.7%' in s,f'{s}'); q=g.locator('#fridge').inner_text(); idle(g); T('live replay agrees with the instant answer',g.locator('#fridge').inner_text()==q,f'{time.time()-t:.1f}s'); g.screenshot(path=OUT+'/fridge-all.png',full_page=True)
     g.click('#kc button[data-v=dates]'); s=g.locator('#rh').inner_text(); T('switching the count reveals the hidden breakage','21.2%' in s and g.locator('.shelf').first.locator('.s').count()==21,s); g.screenshot(path=OUT+'/fridge-dates.png',full_page=True)
     g.click('#kl button[data-v="0.2"]'); idle(g); T('changing the limit works','20%' in g.locator('#rs').inner_text())
@@ -87,7 +87,7 @@ with sync_playwright() as p:
     g.select_option('[data-c=income]','up'); g.select_option('[data-c=debt]','down'); g.select_option('[data-c=when]','skip'); g.click('#go'); idle(g); g.wait_for_timeout(400); s=g.locator('#say').inner_text(); T('game runs on your own data','income' in s and g.locator('#stamp').is_visible(),s.split('\n')[2] if s.count('\n')>1 else s)
     g.click('#stamp'); g.wait_for_selector('#onward',timeout=20000); room(g,'check'); T('sliders follow the new columns',g.locator('#fields .kn').count()==3); room(g,'record'); T('fridge names your file','mine.csv' in g.locator('#rs').inner_text())
     room(g,'data'); up('html.csv',syn(html=True)); T('column names are never run as HTML',g.locator('#cols b').count()==0 and '<b>x</b>' in g.locator('#cols').inner_text())
-    g.click('#back'); idle(g); g.wait_for_timeout(300); T('returns to the loans',g.locator('#fields .kn').count()==10 and 'LendingClub' in g.locator('#src').inner_text() and "Every 300 loans" in g.locator('#pp').inner_text())
+    g.click('#back'); idle(g); g.wait_for_timeout(300); T('returns to the loans',g.locator('#fields .kn').count()==10 and 'LendingClub' in g.locator('#src').inner_text() and "300 more loans" in g.locator('#pp').inner_text())
     T('no page errors',not g.errs,str(g.errs[:3]))
     g=new(); g.goto(URL); idle(g); g.wait_for_timeout(7000); room(g,'check'); g.select_option('#margin','0.2'); idle(g); T('still works after sitting idle',g.input_value('#margin')=='0.2' and not g.locator('#err').is_visible())
     g=new(reduced_motion='reduce'); g.goto(URL); idle(g); g.click('#stamp'); g.wait_for_selector('#onward',timeout=5000); T('reduced motion respected',g.evaluate("getComputedStyle(document.querySelector('#big .body')).animationName")=='none')
@@ -95,6 +95,26 @@ with sync_playwright() as p:
     g=new(accept_downloads=True); g.goto(URL); idle(g); room(g,'record')
     with g.expect_download() as dl: g.click('#save')
     T('plain browser download works outside Claude',dl.value.suggested_filename=='best-before-track-record.csv' and open(dl.value.path()).read().startswith('update,label') and not g.errs)
+    # the story at the front
+    HOME=URL.replace('#play',''); g=new(); g.goto(HOME); idle(g); T('site opens on the story',g.locator('.cap.on').inner_text().startswith('AI advice goes bad') and g.evaluate('scrollY')==0)
+    heads=[]
+    for i in range(9):
+        g.wait_for_timeout(1100); heads.append(g.locator('.cap.on').first.locator('h1,h2').inner_text()); g.screenshot(path=f'{OUT}/s{i}.png'); g.click('#nx0')
+    g.wait_for_timeout(1300); T('Next walks through every scene to the shop',len(set(heads))==9 and abs(g.evaluate("document.getElementById('shop').getBoundingClientRect().top"))<3,' | '.join(heads))
+    T('one caption at a time',g.locator('.cap.on').count()==1)
+    g.goto('about:blank'); g.goto(HOME); idle(g); g.click('#go0'); g.wait_for_timeout(1500); T('Skip goes to the game',abs(g.evaluate("document.getElementById('shop').getBoundingClientRect().top"))<3); g.click('#stamp'); g.wait_for_selector('#onward',timeout=20000); T('game plays after the story',True)
+    room(g,'record'); T('story leaves other rooms',g.locator('#story').is_hidden()); room(g,'story'); T('Story link replays it',g.evaluate('scrollY')==0 and g.locator('#story').is_visible())
+    g.evaluate("scrollTo(0,document.getElementById('story').offsetHeight*.5)"); g.wait_for_timeout(200); g.evaluate('scrollTo(0,0)'); g.wait_for_timeout(200); T('scrolling back rewinds',g.locator('.cap.on').inner_text().startswith('AI advice'))
+    T('story has no page errors',not g.errs,str(g.errs[:2]))
+    for w,h in ((360,640),(390,844),(844,390)):
+        g=new(w,h); g.goto(HOME); idle(g); bad=[]
+        for i in range(9):
+            g.wait_for_timeout(1000); c=g.locator('.cap.on').first.locator('p').bounding_box(); a=[x for x in (e.bounding_box() for q in ('#a1 svg','#a2 svg','#a3 svg','.pop0.on') for e in g.locator(q).all()) if x and x['width']>30 and 0<=x['x']<w]
+            if g.locator('#g0.on').count(): a.append(g.locator('#g0').bounding_box())
+            if any(x['y']<c['y']+c['height']-2 for x in a): bad.append((i,round(c['y']+c['height']),[round(x['y']) for x in a]))
+            if w==390: g.screenshot(path=f'{OUT}/sm{i}.png')
+            g.click('#nx0')
+        T(f'story text and drawings never overlap at {w}x{h}',not bad and g.evaluate('document.documentElement.scrollWidth-innerWidth')<=0,str(bad))
     # workers blocked
     g=new(init='delete window.Worker;window.Worker=undefined'); g.goto(URL); idle(g); T('works with background workers blocked',g.locator('#stamp').is_visible() and not g.errs,str(g.errs[:2]))
     # data missing
